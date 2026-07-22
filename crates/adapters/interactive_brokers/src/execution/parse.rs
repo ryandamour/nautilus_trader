@@ -389,7 +389,10 @@ pub fn parse_execution_time(time_str: &str) -> anyhow::Result<UnixNanos> {
 
     // Hyphenated, space-less form (e.g. "20250225-15:15:00") is always UTC.
     if !time_str.contains(' ') {
-        let normalized = time_str.replace('-', " ");
+        let normalized = time_str
+            .strip_suffix('Z')
+            .unwrap_or(time_str)
+            .replace('-', " ");
         let dt = NaiveDateTime::parse_from_str(&normalized, NAIVE_FORMAT).map_err(|e| {
             anyhow::anyhow!("Failed to parse execution timestamp '{time_str}': {e}")
         })?;
@@ -494,6 +497,13 @@ mod tests {
         assert!(result.is_ok());
         let timestamp = result.unwrap();
         assert!(timestamp.as_i64() > 0);
+    }
+
+    #[rstest]
+    fn test_parse_execution_time_hyphenated_zulu_format() {
+        let plain = parse_execution_time("20260722-18:02:05").unwrap();
+        let zulu = parse_execution_time("20260722-18:02:05Z").unwrap();
+        assert_eq!(zulu, plain);
     }
 
     #[rstest]
